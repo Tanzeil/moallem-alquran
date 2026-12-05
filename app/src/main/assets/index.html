@@ -378,7 +378,7 @@ function setTasmeeTarget(number) {
   document.getElementById("quranLabStatus").textContent =
     "تم اختيار الآية. اضغطي ابدئي التسميع عندما تكونين جاهزة.";
   document.getElementById("quranLabCompare").textContent =
-    "ستظهر المقارنة الأولية بعد انتهاء القراءة.";
+    "لا يصدر التطبيق حالياً درجة أو حكماً آلياً على التجويد.";
 }
 
 function renderAyahs(ayahs) {
@@ -695,7 +695,7 @@ function startQuranLabListening() {
     setTasmeeTarget(number);
   }
   document.getElementById('quranLabHeard').textContent = 'بانتظار صوتك...';
-  document.getElementById('quranLabCompare').textContent = 'ستظهر المقارنة بعد إنهاء التسميع.';
+  document.getElementById('quranLabCompare').textContent = 'سيعرض التطبيق ما التقطه المحرك فقط، دون درجة تجويد غير معتمدة.';
   document.getElementById('quranLabAnalysis').textContent = 'جاري تجهيز التحليل...';
   if (!window.QuranLab || typeof window.QuranLab.startListening !== 'function') {
     document.getElementById('quranLabStatus').textContent = 'جسر Android غير متصل. افتحي التطبيق المثبّت.';
@@ -718,7 +718,6 @@ window.onQuranLabStatus = function(message) {
   }
 };
 window.onQuranLabHeard = function(message) { document.getElementById('quranLabHeard').textContent = message || 'لم يتعرف المحرك على أصوات بعد.'; };
-window.onQuranLabCompare = function(message) { document.getElementById('quranLabCompare').textContent = message || ''; };
 window.onQuranLabAnalysis = function(message) { document.getElementById('quranLabAnalysis').textContent = message || ''; };
 window.onQuranLabTokens = function(payload) {};
 window.addEventListener('error', function(event) {
