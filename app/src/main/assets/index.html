@@ -703,7 +703,7 @@ function startQuranLabListening() {
   }
   quranLabStarting = true;
   document.getElementById('quranLabStartButton').textContent = '🎙️ التسجيل مستمر';
-  window.QuranLab.startListening();
+  window.QuranLab.requestMicrophonePermission();
 }
 function stopQuranLabListening() {
   if (window.QuranLab && typeof window.QuranLab.stopListening === 'function') window.QuranLab.stopListening();
