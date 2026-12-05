@@ -3,13 +3,6 @@ plugins {
     id 'org.jetbrains.kotlin.android' version '2.0.21'
 }
 
-// API keys are Base64-encoded into BuildConfig so special characters cannot
-// break generated Java source. Decode in QuranLabBridge at runtime.
-def quranLabKey = providers.gradleProperty('QURANLAB_KEY')
-        .orElse(providers.environmentVariable('QURANLAB_KEY'))
-        .getOrElse('')
-def encodedQuranLabKey = quranLabKey.getBytes('UTF-8').encodeBase64().toString()
-
 android {
     namespace 'com.tanzeil.moallemalquran'
     compileSdk 35
@@ -17,11 +10,9 @@ android {
         applicationId 'com.tanzeil.moallemalquran'
         minSdk 26
         targetSdk 35
-        versionCode 8
-        versionName '1.5.0'
-        buildConfigField 'String', 'QURANLAB_KEY_B64', '"' + encodedQuranLabKey + '"'
+        versionCode 9
+        versionName '1.6.0'
     }
-    buildFeatures { buildConfig true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -33,6 +24,4 @@ android {
 
 dependencies {
     implementation 'androidx.core:core:1.13.1'
-    implementation 'ai.quranlab:tajweedformer:4.0.0'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
 }
