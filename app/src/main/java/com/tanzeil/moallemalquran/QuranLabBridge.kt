@@ -34,6 +34,12 @@ class QuranLabBridge(context: Context, private val webView: WebView) {
             sharedClient ?: TajweedClient(appContext, key).also { sharedClient = it }
         }
     }
+    /** Ask the Activity for Android's runtime microphone permission before opening the recorder. */
+    @JavascriptInterface fun requestMicrophonePermission() {
+        val activity = appContext
+        (activity as? MainActivity)?.requestAudioPermissionForRecitation()
+            ?: js("onQuranLabStatus", "تعذر طلب إذن الميكروفون من التطبيق. أغلقي التطبيق وافتحيه مجدداً.")
+    }
     @JavascriptInterface fun setTargetAyah(surah: Int, ayah: Int) {
         if (surah in 1..114 && ayah > 0) { targetSurah = surah; targetAyah = ayah }
     }
