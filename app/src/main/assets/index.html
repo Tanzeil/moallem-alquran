@@ -221,6 +221,24 @@ footer {
 
 </div>
 
+
+  <div class="card" id="tajweedLearning">
+    <div class="section-title">🎨 تعلّم أحكام التجويد</div>
+    <p>اختاري الحكم لقراءة تعريفه وحروفه ومثال تعليمي عليه. هذه بطاقات تعليمية، وليست تلويناً معتمداً لكل مواضع المصحف.</p>
+    <div class="top-actions">
+      <button onclick="showTajweedRule('izhar')">الإظهار الحلقي</button>
+      <button onclick="showTajweedRule('idgham')">الإدغام</button>
+      <button onclick="showTajweedRule('iqlab')">الإقلاب</button>
+      <button onclick="showTajweedRule('ikhfa')">الإخفاء الحقيقي</button>
+      <button onclick="showTajweedRule('meem')">أحكام الميم الساكنة</button>
+      <button onclick="showTajweedRule('qalqalah')">القلقلة</button>
+      <button onclick="showTajweedRule('madd')">المدود</button>
+      <button onclick="showTajweedRule('lam')">لام لفظ الجلالة</button>
+    </div>
+    <div class="tafsir-box" id="tajweedRuleDetail" aria-live="polite">اضغطي على اسم الحكم لعرض الشرح.</div>
+    <p class="status">راجعي الأداء مع معلّمة متقنة؛ فالأمثلة المكتوبة لا تكفي وحدها لإتقان النطق.</p>
+  </div>
+
 <footer>
   اللهم اجعل القرآن ربيع قلوبنا ونور صدورنا.
   <br><br>
@@ -711,6 +729,26 @@ window.addEventListener('DOMContentLoaded', function() {
   const status = document.getElementById('quranLabStatus');
   if (status) status.textContent = window.QuranLab ? 'تم الاتصال بالتطبيق. جاري تجهيز محرك التلاوة...' : 'افتحي التطبيق المثبّت على الهاتف، وليس صفحة GitHub.';
 });
+</script>
+
+
+<script>
+const tajweedLessons = {
+ izhar: {title:"الإظهار الحلقي",letters:"ء، هـ، ع، ح، غ، خ",text:"يأتي بعد النون الساكنة أو التنوين أحد حروف الحلق الستة، فتُظهر النون أو التنوين من غير إدغام.",example:"مِنْ هَادٍ — مثال تعليمي."},
+ idgham: {title:"الإدغام",letters:"بالتقسيم: ي، ر، م، ل، و، ن",text:"إدخال النون الساكنة أو التنوين في الحرف التالي. الإدغام بغنة في (ي، ن، م، و)، وبغير غنة في (ل، ر)، مع مراعاة مواضع الاستثناء.",example:"مَن يَعْمَلْ — إدغام بغنة."},
+ iqlab: {title:"الإقلاب",letters:"ب",text:"قلب النون الساكنة أو التنوين ميماً مخفاة مع الغنة عند الباء.",example:"مِن بَعْدِ — مثال تعليمي."},
+ ikhfa: {title:"الإخفاء الحقيقي",letters:"خمسة عشر حرفاً: ص ذ ث ك ج ش ق س د ط ز ف ت ض ظ",text:"إخفاء النون الساكنة أو التنوين عند أحد حروف الإخفاء مع بقاء الغنة بمقدارها المعروف في الرواية.",example:"مِنْ قَبْلُ — مثال تعليمي."},
+ meem: {title:"أحكام الميم الساكنة",letters:"الإخفاء الشفوي عند ب، والإدغام الشفوي عند م، والإظهار الشفوي مع باقي الحروف.",text:"تُراعى صفة الشفتين والغنة في مواضعها، ويُنتبه إلى عدم إخفاء الميم عند حروف الإظهار.",example:"تَرْمِيهِم بِحِجَارَةٍ — إخفاء شفوي."},
+ qalqalah: {title:"القلقلة",letters:"ق، ط، ب، ج، د (قطب جد)",text:"اضطراب صوت الحرف الساكن عند النطق به حتى يُسمع له نبرة، وتكون أقوى عند الوقف على الحرف المشدد.",example:"أَحَدْ — عند الوقف على الدال."},
+ madd: {title:"المدود",letters:"ا، و، ي وفق شروطها",text:"إطالة الصوت بحرف من حروف المد. تختلف المقادير بحسب نوع المد والرواية وسبب المد؛ لذلك لا نعطي مقداراً واحداً لكل المواضع.",example:"قَالَ — مد طبيعي بمقدار حركتين."},
+ lam: {title:"لام لفظ الجلالة",letters:"التفخيم بعد الفتح أو الضم، والترقيق بعد الكسر.",text:"تفخم لام لفظ الجلالة إذا سبقها فتح أو ضم، وترقق إذا سبقها كسر.",example:"قَالَ اللَّهُ — تفخيم؛ بِاللَّهِ — ترقيق."}
+};
+function showTajweedRule(key) {
+ const rule = tajweedLessons[key];
+ const box = document.getElementById("tajweedRuleDetail");
+ if (!rule || !box) return;
+ box.innerHTML = "<b>" + escapeHTML(rule.title) + "</b><p><b>الحروف:</b> " + escapeHTML(rule.letters) + "</p><p>" + escapeHTML(rule.text) + "</p><p><b>مثال:</b> " + escapeHTML(rule.example) + "</p>";
+}
 </script>
 
 </body>
