@@ -103,13 +103,7 @@ class QuranLabBridge(context: Context, private val webView: WebView) {
                 val decoded = heads.decoded()
                 js("onQuranLabHeard", decoded.text)
                 js("onQuranLabAnalysis", "إشارات التحليل الصوتي المتاحة: " + heads.names.joinToString("، ") + ". هذه مخرجات النموذج وليست حكماً تلقائياً على صحة التجويد.")
-                val expected = model?.reference?.let { try { it.units(targetSurah, targetAyah) } catch (_: Exception) { IntArray(0) } } ?: IntArray(0)
-                val actual = decoded.tokens.map { it.id }.toIntArray()
-                if (expected.isNotEmpty() && actual.isNotEmpty()) {
-                    val distance = editDistance(expected, actual)
-                    val matched = (expected.size - distance).coerceAtLeast(0)
-                    js("onQuranLabCompare", "مطابقة الأصوات مع الآية المختارة: " + (matched * 100 / expected.size) + "% (" + matched + " من " + expected.size + " وحدة صوتية تقريباً). النسبة ليست درجة تجويد؛ راجعي مواضع الاختلاف مع معلّمة.")
-                } else js("onQuranLabCompare", "اكتمل تحليل الصوت، لكن بيانات المقارنة المرجعية للآية لم تتوفر.")
+                js("onQuranLabCompare", "اكتمل التقاط التلاوة. لا يعرض التطبيق درجة أو حكماً على التجويد؛ يلزم محرك تقييم معاير واختباره قبل إظهار أي ملاحظات.")
                 js("onQuranLabStatus", "انتهى التسميع وتحليل الجلسة.")
             } catch (e: TajweedError) {
                 session = null
@@ -119,15 +113,6 @@ class QuranLabBridge(context: Context, private val webView: WebView) {
                 js("onQuranLabStatus", e.message ?: "حدث خطأ عند إنهاء التسميع.")
             }
         }
-    }
-    private fun editDistance(a: IntArray, b: IntArray): Int {
-        var prev = IntArray(b.size + 1) { it }
-        for (i in a.indices) {
-            val cur = IntArray(b.size + 1); cur[0] = i + 1
-            for (j in b.indices) cur[j + 1] = minOf(cur[j] + 1, prev[j + 1] + 1, prev[j] + if (a[i] == b[j]) 0 else 1)
-            prev = cur
-        }
-        return prev[b.size]
     }
     fun close() { closed = true; session?.cancel(); session = null; scope.cancel() }
 }
