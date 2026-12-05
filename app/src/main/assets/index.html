@@ -656,144 +656,60 @@ initialize();
 
 
 <div class="card" id="quranLabCard">
-  <div class="section-title">🎙️ التسميع والاستماع الذكي</div>
-  <p>اختاري آية من المصحف أولاً، ثم ابدئي التسميع. سيحوّل التطبيق قراءتك إلى نص عربي ويقارنها مبدئياً بالآية المحددة.</p>
+  <div class="section-title">🎙️ التسميع القرآني المتخصص</div>
+  <p>يستخدم هذا القسم محركاً متخصصاً في أصوات التلاوة. يلزم تنزيل المحرك أول مرة عبر الإنترنت، ثم يعمل على الهاتف.</p>
   <p id="tasmeeTarget" class="status">لم يتم تحديد آية للتسميع بعد.</p>
   <button id="quranLabStartButton" onclick="startQuranLabListening()">🎙️ ابدئي التسميع</button>
-  <button class="secondary" onclick="stopQuranLabListening()">⏹ إيقاف</button>
-  <p id="quranLabStatus" class="status">اضغطي ابدئي التسميع للبدء.</p>
-  <div class="ayah" id="quranLabHeard" aria-live="polite">النص الذي يسمعه النموذج سيظهر هنا.</div>
-  <div class="ayah" id="quranLabCompare" aria-live="polite">نتيجة المقارنة ستظهر هنا بعد انتهاء التسميع.</div>
-  <p class="status">التعرّف الصوتي مساعد آلي وقد يخطئ، ولا يُغني عن مراجعة معلّمة متقنة.</p>
+  <button class="secondary" onclick="stopQuranLabListening()">⏹ إنهاء وتحليل</button>
+  <p id="quranLabStatus" class="status">جاري تهيئة محرك التلاوة...</p>
+  <div class="ayah" id="quranLabHeard" aria-live="polite">الأصوات التي يتعرف عليها المحرك ستظهر هنا.</div>
+  <div class="ayah" id="quranLabCompare" aria-live="polite">ستظهر مقارنة الأصوات بعد إنهاء التسميع.</div>
+  <div class="ayah" id="quranLabAnalysis" aria-live="polite">مؤشرات التحليل الصوتي ستظهر هنا.</div>
+  <p class="status">التحليل آلي ومساعد وقد يخطئ، ولا يُعد حكماً شرعياً ولا يغني عن مراجعة معلّمة متقنة.</p>
 </div>
 <script>
 let quranLabStarting = false;
-
 function startQuranLabListening() {
-  const status = document.getElementById('quranLabStatus');
-  const out = document.getElementById('quranLabHeard');
-  const compare = document.getElementById('quranLabCompare');
-  status.textContent = 'الزر استجاب. جاري فحص صلاحية الميكروفون وجسر التسميع...';
-
-  if (quranLabStarting) {
-    status.textContent = 'التسميع بدأ بالفعل. اقرئي الآية بصوت واضح ثم انتظري لحظة صمت.';
-    return;
-  }
-
-  // اختيار آية تلقائياً حتى لا يبدو زر التسميع معطلاً عند نسيان تحديدها.
+  if (quranLabStarting) return;
   if (!tasmeeTargetAyah) {
-    let firstVisibleAyah = currentAyahs.find(a =>
-      document.getElementById('ayah-' + a.numberInSurah)
-    );
-    const number = lastRead && Number(lastRead.surah) === Number(currentSurah)
-      ? Number(lastRead.ayah)
-      : (firstVisibleAyah ? Number(firstVisibleAyah.numberInSurah) : 1);
+    const firstVisibleAyah = currentAyahs.find(a => document.getElementById('ayah-' + a.numberInSurah));
+    const number = lastRead && Number(lastRead.surah) === Number(currentSurah) ? Number(lastRead.ayah) : (firstVisibleAyah ? Number(firstVisibleAyah.numberInSurah) : 1);
     setTasmeeTarget(number);
   }
-
-  out.textContent = 'بانتظار بدء القراءة...';
-  compare.textContent = 'ستظهر نتيجة مقارنة مبدئية بعد انتهاء القراءة.';
-  status.textContent = 'جاري تشغيل التعرف الصوتي باللغة العربية...';
-
+  document.getElementById('quranLabHeard').textContent = 'بانتظار صوتك...';
+  document.getElementById('quranLabCompare').textContent = 'ستظهر المقارنة بعد إنهاء التسميع.';
+  document.getElementById('quranLabAnalysis').textContent = 'جاري تجهيز التحليل...';
   if (!window.QuranLab || typeof window.QuranLab.startListening !== 'function') {
-    status.textContent = 'جسر التسميع غير موجود. ثبّتي نسخة Android الجديدة التي تحتوي على ربط Quran Lab.';
+    document.getElementById('quranLabStatus').textContent = 'جسر Android غير متصل. افتحي التطبيق المثبّت.';
     return;
   }
-
   quranLabStarting = true;
-  try {
-    window.QuranLab.startListening();
-  } catch (error) {
-    quranLabStarting = false;
-    status.textContent = 'تعذر بدء التسميع: ' + (error && error.message ? error.message : 'خطأ غير معروف');
-  }
+  document.getElementById('quranLabStartButton').textContent = '🎙️ التسجيل مستمر';
+  window.QuranLab.startListening();
 }
-
 function stopQuranLabListening() {
+  if (window.QuranLab && typeof window.QuranLab.stopListening === 'function') window.QuranLab.stopListening();
   quranLabStarting = false;
-  if (window.QuranLab && typeof window.QuranLab.stopListening === 'function') {
-    window.QuranLab.stopListening();
-  } else {
-    document.getElementById('quranLabStatus').textContent = 'جسر التسميع غير موجود في هذه النسخة.';
-  }
+  document.getElementById('quranLabStartButton').textContent = '🎙️ ابدئي التسميع';
 }
 window.onQuranLabStatus = function(message) {
   document.getElementById('quranLabStatus').textContent = message || '';
-  const terminal = message && [
-    'انتهت', 'انتهى', 'إيقاف', 'تعذر', 'فشل', 'خطأ',
-    'غير متاحة', 'غير مضاف', 'مفتاح خدمة', 'رفض', 'cancelled', 'تم تسجيل التلاوة', 'لم أتمكن', 'لم أسمع', 'خدمة التعرف',
-    'لا توجد جلسة'
-  ].some(word => message.includes(word));
-  if (terminal) quranLabStarting = false;
-
-  const button = document.getElementById('quranLabStartButton');
-  if (button && message && (
-      message.includes('التسجيل شغّال') ||
-      message.includes('الميكروفون يستقبل') ||
-      message.includes('يحلله'))) {
-    button.textContent = '🎙️ التسجيل شغّال';
-  } else if (button && !quranLabStarting) {
-    button.textContent = '🎙️ ابدئي التسميع';
+  if (message && (message.includes('انتهى التسميع') || message.includes('تعذر') || message.includes('لا توجد جلسة'))) {
+    quranLabStarting = false;
+    document.getElementById('quranLabStartButton').textContent = '🎙️ ابدئي التسميع';
   }
 };
-
-function normalizeArabicForMatch(text) {
-  return String(text || '')
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
-    .replace(/ـ/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/[۞،؛:,.!?؟]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function compareRecitationHeard(heard) {
-  const target = currentAyahs.find(a => a.numberInSurah === Number(tasmeeTargetAyah));
-  if (!target || !heard) return;
-  const expectedWords = normalizeArabicForMatch(target.text).split(' ').filter(Boolean);
-  const heardWords = normalizeArabicForMatch(heard).split(' ').filter(Boolean);
-  if (!expectedWords.length || !heardWords.length) return;
-
-  // Longest common subsequence gives a rough ordered-word match, not a tajweed grade.
-  const dp = Array(heardWords.length + 1).fill(null)
-    .map(() => Array(expectedWords.length + 1).fill(0));
-  for (let i = 1; i <= heardWords.length; i++) {
-    for (let j = 1; j <= expectedWords.length; j++) {
-      dp[i][j] = heardWords[i - 1] === expectedWords[j - 1]
-        ? dp[i - 1][j - 1] + 1
-        : Math.max(dp[i - 1][j], dp[i][j - 1]);
-    }
-  }
-  const matched = dp[heardWords.length][expectedWords.length];
-  const percent = Math.round(matched / expectedWords.length * 100);
-  document.getElementById('quranLabCompare').textContent =
-    'مطابقة الكلمات التقريبية للآية المحددة: ' + percent + '٪ (' +
-    matched + ' من ' + expectedWords.length + ' كلمة). هذه مقارنة نصية وليست حكماً على التجويد.';
-}
-
-window.onQuranLabHeard = function(message) {
-  document.getElementById('quranLabHeard').textContent = message || 'لم يتم التعرف على أصوات بعد.';
-  compareRecitationHeard(message);
-};
-window.onQuranLabCompare = function(message) {
-  document.getElementById('quranLabCompare').textContent = message;
-};
-
-// أظهر اتصال جسر Android عند فتح صفحة التطبيق، وسجّل أي خطأ JavaScript للمستخدم.
+window.onQuranLabHeard = function(message) { document.getElementById('quranLabHeard').textContent = message || 'لم يتعرف المحرك على أصوات بعد.'; };
+window.onQuranLabCompare = function(message) { document.getElementById('quranLabCompare').textContent = message || ''; };
+window.onQuranLabAnalysis = function(message) { document.getElementById('quranLabAnalysis').textContent = message || ''; };
+window.onQuranLabTokens = function(payload) {};
 window.addEventListener('error', function(event) {
   const status = document.getElementById('quranLabStatus');
-  if (status) status.textContent = 'خطأ داخل صفحة التسميع: ' + (event.message || 'خطأ JavaScript');
-});
-window.addEventListener('unhandledrejection', function(event) {
-  const status = document.getElementById('quranLabStatus');
-  if (status) status.textContent = 'تعذر إكمال عملية التسميع: ' + String(event.reason || 'خطأ غير معروف');
+  if (status) status.textContent = 'خطأ في واجهة التسميع: ' + (event.message || 'خطأ غير معروف');
 });
 window.addEventListener('DOMContentLoaded', function() {
   const status = document.getElementById('quranLabStatus');
-  if (status) status.textContent = window.QuranLab && typeof window.QuranLab.startListening === 'function'
-    ? 'التعرف الصوتي جاهز. اضغطي ابدئي التسميع.'
-    : 'جسر Android غير متصل. افتحي التطبيق المثبّت وليس صفحة المتصفح.';
+  if (status) status.textContent = window.QuranLab ? 'تم الاتصال بالتطبيق. جاري تجهيز محرك التلاوة...' : 'افتحي التطبيق المثبّت على الهاتف، وليس صفحة GitHub.';
 });
 </script>
 
