@@ -1,159 +1,127 @@
 package com.tanzeil.moallemalquran
 
-import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import ai.quranlab.tajweedformer.*
+import kotlinx.coroutines.*
+import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Android speech-recognition bridge for Quran recitation.
- * Uses the speech service available on the device; no Quran Lab API key is needed.
- */
+/** Native bridge to Quran Lab TajweedFormer V4. */
 class QuranLabBridge(context: Context, private val webView: WebView) {
-    private val activity = context as Activity
-    @Volatile private var recognizer: SpeechRecognizer? = null
-    @Volatile private var listening = false
+    companion object { @Volatile private var sharedClient: TajweedClient? = null }
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile private var closed = false
+    private var model: TajweedModel? = null
+    private var session: TajweedSession? = null
+    private var targetSurah = 1
+    private var targetAyah = 1
+    private var loading = false
 
     private fun js(callback: String, message: String) {
         val safe = JSONObject.quote(message)
-        webView.post {
-            if (!closed) webView.evaluateJavascript("window.$callback && window.$callback($safe)", null)
+        webView.post { if (!closed) webView.evaluateJavascript("window." + callback + " && window." + callback + "(" + safe + ")", null) }
+    }
+    private fun jsJson(callback: String, value: JSONObject) {
+        webView.post { if (!closed) webView.evaluateJavascript("window." + callback + " && window." + callback + "(" + value.toString() + ")", null) }
+    }
+    private fun client(): TajweedClient {
+        val key = BuildConfig.QURANLAB_KEY.trim()
+        if (!key.startsWith("qlk_v1_")) throw IllegalStateException("مفتاح تطبيق Quran Lab غير مضاف. أضيفي QURANLAB_KEY في GitHub Secrets ثم أعيدي بناء التطبيق.")
+        return sharedClient ?: synchronized(QuranLabBridge::class.java) {
+            sharedClient ?: TajweedClient(appContext, key).also { sharedClient = it }
         }
     }
-
-    @JavascriptInterface
-    fun setTargetAyah(surah: Int, ayah: Int) {
-        // The web page stores the selected verse and performs the text comparison.
+    @JavascriptInterface fun setTargetAyah(surah: Int, ayah: Int) {
+        if (surah in 1..114 && ayah > 0) { targetSurah = surah; targetAyah = ayah }
     }
-
-    @JavascriptInterface
-    fun prepareModel() {
-        // Kept for compatibility with older page versions; Android speech needs no model download.
-        js("onQuranLabStatus", "التسميع الصوتي جاهز. اضغطي ابدئي التسميع.")
+    @JavascriptInterface fun prepareModel() {
+        if (closed || loading || model != null) return
+        loading = true
+        scope.launch {
+            try {
+                js("onQuranLabStatus", "جاري تجهيز محرك التلاوة المتخصص لأول مرة. يلزم الإنترنت لتنزيل النموذج.")
+                val c = client()
+                c.prefetch { done, total -> js("onQuranLabStatus", "جاري تنزيل محرك التلاوة: " + (done / 1048576) + " من " + (total / 1048576) + " ميجابايت.") }
+                model = c.model()
+                try { model?.reference?.fetch() } catch (_: Exception) {}
+                js("onQuranLabStatus", "محرك التلاوة المتخصص جاهز. اختاري آية ثم ابدئي التسميع.")
+            } catch (e: TajweedError) {
+                js("onQuranLabStatus", "تعذر تجهيز المحرك (" + e.code + "): " + e.message + " — " + e.fix)
+            } catch (e: Exception) {
+                js("onQuranLabStatus", e.message ?: "تعذر تجهيز محرك التلاوة. تحققي من المفتاح والإنترنت.")
+            } finally { loading = false }
+        }
     }
-
-    @JavascriptInterface
-    fun startListening() {
+    @JavascriptInterface fun startListening() {
         if (closed) return
-        activity.runOnUiThread {
-            if (closed) return@runOnUiThread
-            if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                js("onQuranLabStatus", "اسمحي للتطبيق باستخدام الميكروفون، ثم اضغطي بدء التسميع مرة أخرى.")
-                (activity as MainActivity).requestAudioPermissionForRecitation()
-                return@runOnUiThread
-            }
-            if (listening) {
-                js("onQuranLabStatus", "التسجيل يعمل بالفعل. اقرئي الآية أو اضغطي إيقاف.")
-                return@runOnUiThread
-            }
-            if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
-                js("onQuranLabStatus", "خدمة التعرف على الكلام غير متاحة على هذا الهاتف. فعّلي خدمة Google للتعرف على الكلام أو ثبّتي خدمة متوافقة.")
-                return@runOnUiThread
-            }
+        if (session != null) { js("onQuranLabStatus", "التسميع يعمل بالفعل. اقرئي ثم اضغطي إنهاء وتحليل."); return }
+        scope.launch {
             try {
-                recognizer?.destroy()
-                recognizer = SpeechRecognizer.createSpeechRecognizer(activity).also { speech ->
-                    speech.setRecognitionListener(object : RecognitionListener {
-                        override fun onReadyForSpeech(params: Bundle?) {
-                            listening = true
-                            js("onQuranLabStatus", "الميكروفون يعمل الآن 🎙️ اقرئي الآية بصوت واضح.")
-                        }
-                        override fun onBeginningOfSpeech() {
-                            js("onQuranLabStatus", "سمعت صوتك. جاري تحويل التلاوة إلى نص...")
-                        }
-                        override fun onRmsChanged(rmsdB: Float) {}
-                        override fun onBufferReceived(buffer: ByteArray?) {}
-                        override fun onEndOfSpeech() {
-                            js("onQuranLabStatus", "انتهى الصوت. جاري تجهيز النص...")
-                        }
-                        override fun onError(error: Int) {
-                            listening = false
-                            val message = when (error) {
-                                SpeechRecognizer.ERROR_AUDIO -> "حدثت مشكلة في إدخال الصوت. أغلقي أي تطبيق يستخدم الميكروفون ثم حاولي."
-                                SpeechRecognizer.ERROR_CLIENT -> "تعذر تشغيل خدمة التعرف الصوتي. أعيدي المحاولة."
-                                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "إذن الميكروفون غير متاح. راجعي أذونات التطبيق."
-                                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "تعذر الاتصال بخدمة التعرف الصوتي. تحققي من الإنترنت."
-                                SpeechRecognizer.ERROR_NO_MATCH -> "لم أتمكن من تمييز كلمات. اقتربي من الهاتف وأعيدي القراءة بوضوح."
-                                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "خدمة التعرف مشغولة. انتظري قليلاً ثم حاولي."
-                                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "لم أسمع قراءة. اضغطي بدء ثم ابدئي القراءة مباشرة."
-                                else -> "توقف التعرف الصوتي بسبب خطأ ($error). حاولي مرة أخرى."
-                            }
-                            js("onQuranLabStatus", message)
-                        }
-                        override fun onResults(results: Bundle?) {
-                            listening = false
-                            val texts = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            val recognized = texts?.firstOrNull().orEmpty()
-                            if (recognized.isNotBlank()) {
-                                js("onQuranLabHeard", recognized)
-                                js("onQuranLabStatus", "تم تسجيل التلاوة وتحويلها إلى نص. راجعي نتيجة المقارنة أدناه.")
-                            } else {
-                                js("onQuranLabStatus", "انتهى التسجيل لكن لم أتعرف على كلمات. أعيدي المحاولة.")
-                            }
-                        }
-                        override fun onPartialResults(partialResults: Bundle?) {
-                            val texts = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            val partial = texts?.firstOrNull().orEmpty()
-                            if (partial.isNotBlank()) {
-                                js("onQuranLabHeard", partial)
-                                js("onQuranLabStatus", "الميكروفون يستقبل صوتك ويحوّله إلى نص...")
-                            }
-                        }
-                        override fun onEvent(eventType: Int, params: Bundle?) {}
-                    })
+                val activeModel = model ?: run {
+                    js("onQuranLabStatus", "جاري تحميل محرك التلاوة...")
+                    val c = client()
+                    c.prefetch { done, total -> js("onQuranLabStatus", "تنزيل المحرك: " + (done / 1048576) + " / " + (total / 1048576) + " ميجابايت.") }
+                    c.model().also { model = it }
                 }
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
-                    putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                    putExtra(RecognizerIntent.EXTRA_PROMPT, "اقرئي الآية بصوت واضح")
+                if (activeModel.reference?.isDownloaded != true) try { activeModel.reference?.fetch() } catch (_: Exception) {}
+                val active = activeModel.listen(TajweedSessionOptions(endOnSilenceMs = null))
+                session = active
+                js("onQuranLabStatus", "بدأ التسجيل المتواصل. اقرئي براحتك واضغطي إنهاء وتحليل عند الانتهاء.")
+                active.chunks.collect { chunk ->
+                    val d = chunk.decoded
+                    js("onQuranLabHeard", d.text)
+                    val tokens = JSONArray()
+                    d.tokens.forEach { t -> tokens.put(JSONObject().put("sound", t.name).put("confidence", t.confidence.toDouble()).put("startMs", t.firstMs).put("endMs", t.lastMs)) }
+                    jsJson("onQuranLabTokens", JSONObject().put("text", d.text).put("settled", d.settled).put("final", d.isFinal).put("tokens", tokens))
                 }
-                js("onQuranLabHeard", "بانتظار صوتك...")
-                js("onQuranLabStatus", "جاري فتح الميكروفون...")
-                recognizer?.startListening(intent)
-            } catch (error: Exception) {
-                listening = false
-                js("onQuranLabStatus", "تعذر تشغيل الميكروفون: ${error.message ?: "خطأ غير معروف"}")
+            } catch (e: TajweedError) {
+                session = null
+                js("onQuranLabStatus", "تعذر التسميع (" + e.code + "): " + e.message + " — " + e.fix)
+            } catch (e: Exception) {
+                session = null
+                js("onQuranLabStatus", e.message ?: "حدث خطأ أثناء تشغيل محرك التلاوة.")
             }
         }
     }
-
-    @JavascriptInterface
-    fun stopListening() {
-        activity.runOnUiThread {
+    @JavascriptInterface fun stopListening() {
+        val active = session
+        if (active == null) { js("onQuranLabStatus", "لا توجد جلسة تسميع نشطة."); return }
+        scope.launch {
             try {
-                recognizer?.stopListening()
-                recognizer?.cancel()
-                listening = false
-                js("onQuranLabStatus", "تم إيقاف التسجيل.")
-            } catch (error: Exception) {
-                js("onQuranLabStatus", "تم طلب إيقاف التسجيل.")
+                js("onQuranLabStatus", "جاري إنهاء التلاوة وتحليلها...")
+                val heads = active.finish()
+                session = null
+                val decoded = heads.decoded()
+                js("onQuranLabHeard", decoded.text)
+                js("onQuranLabAnalysis", "إشارات التحليل الصوتي المتاحة: " + heads.names.joinToString("، ") + ". هذه مخرجات النموذج وليست حكماً تلقائياً على صحة التجويد.")
+                val expected = model?.reference?.let { try { it.units(targetSurah, targetAyah) } catch (_: Exception) { IntArray(0) } } ?: IntArray(0)
+                val actual = decoded.tokens.map { it.id }.toIntArray()
+                if (expected.isNotEmpty() && actual.isNotEmpty()) {
+                    val distance = editDistance(expected, actual)
+                    val matched = (expected.size - distance).coerceAtLeast(0)
+                    js("onQuranLabCompare", "مطابقة الأصوات مع الآية المختارة: " + (matched * 100 / expected.size) + "% (" + matched + " من " + expected.size + " وحدة صوتية تقريباً). النسبة ليست درجة تجويد؛ راجعي مواضع الاختلاف مع معلّمة.")
+                } else js("onQuranLabCompare", "اكتمل تحليل الصوت، لكن بيانات المقارنة المرجعية للآية لم تتوفر.")
+                js("onQuranLabStatus", "انتهى التسميع وتحليل الجلسة.")
+            } catch (e: TajweedError) {
+                session = null
+                js("onQuranLabStatus", "تعذر إنهاء التحليل (" + e.code + "): " + e.message + " — " + e.fix)
+            } catch (e: Exception) {
+                session = null
+                js("onQuranLabStatus", e.message ?: "حدث خطأ عند إنهاء التسميع.")
             }
         }
     }
-
-    fun close() {
-        closed = true
-        activity.runOnUiThread {
-            try {
-                recognizer?.cancel()
-                recognizer?.destroy()
-            } catch (_: Exception) {
-            }
-            recognizer = null
-            listening = false
+    private fun editDistance(a: IntArray, b: IntArray): Int {
+        var prev = IntArray(b.size + 1) { it }
+        for (i in a.indices) {
+            val cur = IntArray(b.size + 1); cur[0] = i + 1
+            for (j in b.indices) cur[j + 1] = minOf(cur[j] + 1, prev[j + 1] + 1, prev[j] + if (a[i] == b[j]) 0 else 1)
+            prev = cur
         }
+        return prev[b.size]
     }
+    fun close() { closed = true; session?.cancel(); session = null; scope.cancel() }
 }
