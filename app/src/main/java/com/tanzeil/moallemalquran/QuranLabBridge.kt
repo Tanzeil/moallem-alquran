@@ -12,6 +12,7 @@ import org.json.JSONObject
 class QuranLabBridge(context: Context, private val webView: WebView) {
     companion object { @Volatile private var sharedClient: TajweedClient? = null }
     private val appContext = context.applicationContext
+    private val hostActivity = context as? MainActivity
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile private var closed = false
     private var model: TajweedModel? = null
@@ -36,8 +37,7 @@ class QuranLabBridge(context: Context, private val webView: WebView) {
     }
     /** Ask the Activity for Android's runtime microphone permission before opening the recorder. */
     @JavascriptInterface fun requestMicrophonePermission() {
-        val activity = appContext
-        (activity as? MainActivity)?.requestAudioPermissionForRecitation()
+        hostActivity?.requestAudioPermissionForRecitation()
             ?: js("onQuranLabStatus", "تعذر طلب إذن الميكروفون من التطبيق. أغلقي التطبيق وافتحيه مجدداً.")
     }
     @JavascriptInterface fun setTargetAyah(surah: Int, ayah: Int) {
