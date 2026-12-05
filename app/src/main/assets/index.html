@@ -657,7 +657,7 @@ initialize();
 
 <div class="card" id="quranLabCard">
   <div class="section-title">🎙️ التسميع والاستماع الذكي</div>
-  <p>اختاري آية من المصحف أولاً، ثم ابدئي التسميع. سيعرض التطبيق الأصوات التي تعرّف عليها ويجري مقارنة أولية مع الآية المحددة.</p>
+  <p>اختاري آية من المصحف أولاً، ثم ابدئي التسميع. سيحوّل التطبيق قراءتك إلى نص عربي ويقارنها مبدئياً بالآية المحددة.</p>
   <p id="tasmeeTarget" class="status">لم يتم تحديد آية للتسميع بعد.</p>
   <button id="quranLabStartButton" onclick="startQuranLabListening()">🎙️ ابدئي التسميع</button>
   <button class="secondary" onclick="stopQuranLabListening()">⏹ إيقاف</button>
@@ -693,7 +693,7 @@ function startQuranLabListening() {
 
   out.textContent = 'بانتظار بدء القراءة...';
   compare.textContent = 'ستظهر نتيجة مقارنة مبدئية بعد انتهاء القراءة.';
-  status.textContent = 'جاري تشغيل نموذج التلاوة. إذا كانت أول مرة، انتظري تنزيل النموذج (حوالي 55 ميجابايت) مع اتصال الإنترنت.';
+  status.textContent = 'جاري تشغيل التعرف الصوتي باللغة العربية...';
 
   if (!window.QuranLab || typeof window.QuranLab.startListening !== 'function') {
     status.textContent = 'جسر التسميع غير موجود. ثبّتي نسخة Android الجديدة التي تحتوي على ربط Quran Lab.';
@@ -721,7 +721,7 @@ window.onQuranLabStatus = function(message) {
   document.getElementById('quranLabStatus').textContent = message || '';
   const terminal = message && [
     'انتهت', 'انتهى', 'إيقاف', 'تعذر', 'فشل', 'خطأ',
-    'غير متاحة', 'غير مضاف', 'مفتاح خدمة', 'رفض', 'cancelled',
+    'غير متاحة', 'غير مضاف', 'مفتاح خدمة', 'رفض', 'cancelled', 'تم تسجيل التلاوة', 'لم أتمكن', 'لم أسمع', 'خدمة التعرف',
     'لا توجد جلسة'
   ].some(word => message.includes(word));
   if (terminal) quranLabStarting = false;
@@ -792,7 +792,7 @@ window.addEventListener('unhandledrejection', function(event) {
 window.addEventListener('DOMContentLoaded', function() {
   const status = document.getElementById('quranLabStatus');
   if (status) status.textContent = window.QuranLab && typeof window.QuranLab.startListening === 'function'
-    ? 'جسر Android متصل. اضغطي ابدئي التسميع.'
+    ? 'التعرف الصوتي جاهز. اضغطي ابدئي التسميع.'
     : 'جسر Android غير متصل. افتحي التطبيق المثبّت وليس صفحة المتصفح.';
 });
 </script>
