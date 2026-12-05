@@ -33,6 +33,18 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Validate Quran Lab secret
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
+        run: |
+          if [ -z "$QURANLAB_KEY" ]; then
+            echo "::error::QURANLAB_KEY is missing or unavailable to this workflow. Add it under Repository Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          case "$QURANLAB_KEY" in
+            qlk_v1_*) echo "Quran Lab secret is present and has the expected key prefix." ;;
+            *) echo "::error::QURANLAB_KEY exists but its value does not have the expected qlk_v1_ prefix. Check the copied key in Quran Lab Portal."; exit 1 ;;
+          esac
       - name: Build debug APK
         env:
           QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
