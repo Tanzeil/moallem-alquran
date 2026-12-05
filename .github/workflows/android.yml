@@ -1,4 +1,5 @@
 name: Build Android APK
+# Rebuild after configuring the Quran Lab repository secret.
 on:
   workflow_dispatch:
   push:
