@@ -2,26 +2,26 @@ plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android' version '2.0.21'
 }
-
+def quranLabKey = System.getenv("QURANLAB_KEY") ?: ""
 android {
     namespace 'com.tanzeil.moallemalquran'
     compileSdk 35
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId 'com.tanzeil.moallemalquran'
         minSdk 26
         targetSdk 35
-        versionCode 9
-        versionName '1.6.0'
+        versionCode 10
+        versionName '1.7.0'
+        buildConfigField "String", "QURANLAB_KEY", '"' + quranLabKey + '"'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = '17'
-    }
+    kotlinOptions { jvmTarget = '17' }
 }
-
 dependencies {
     implementation 'androidx.core:core:1.13.1'
+    implementation 'ai.quranlab:tajweedformer:4.0.5'
 }
